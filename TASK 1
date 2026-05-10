@@ -1,1 +1,262 @@
+# ── Step 1: Import Libraries
 
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# sklearn = scikit-learn, the main ML library we will use
+from sklearn.datasets import fetch_openm
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.svm import SVC
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix
+)
+
+print("=" * 55)
+print("  MNIST Digit Classification Assignment")
+print("=" * 55)
+
+
+# ── Step 2: Load the MNIST Dataset 
+# fetch_openml downloads MNIST automatically from the internet.
+# X = pixel values (features), y = digit label (target/answer)
+# Each row in X = one image with 784 pixel brightness values (0–255)
+
+print("\n[1] Loading MNIST dataset ... (this may take a minute)")
+
+mnist = fetch_openml('mnist_784', version=1, as_frame=False)
+X = mnist.data        # shape: (70000, 784)  — 70,000 images, 784 pixels each
+y = mnist.target.astype(int)  # shape: (70000,)   — labels: 0, 1, 2 ... 9
+
+print(f"    Dataset loaded!")
+print(f"    Total images  : {X.shape[0]:,}")
+print(f"    Pixels/image  : {X.shape[1]}  (28 x 28)")
+print(f"    Unique digits : {sorted(np.unique(y))}")
+
+
+# ── Step 3: Explore the Data
+print("\n[2] Visualising sample images ...")
+
+fig, axes = plt.subplots(2, 5, figsize=(12, 5))
+fig.suptitle("Sample Images from MNIST Dataset", fontsize=14, fontweight='bold')
+
+# Show one example of each digit (0–9)
+for digit in range(10):
+    idx = np.where(y == digit)[0][0]     # find the first image of this digit
+    image = X[idx].reshape(28, 28)       # reshape 784 values → 28x28 grid
+    ax = axes[digit // 5][digit % 5]
+    ax.imshow(image, cmap='gray')
+    ax.set_title(f"Digit: {digit}", fontsize=11)
+    ax.axis('off')
+
+plt.tight_layout()
+plt.savefig("sample_digits.png", dpi=120)
+plt.show()
+print("    Saved → sample_digits.png")
+
+
+# ── Step 4: Prepare the Data 
+
+print("\n[3] Preparing data ...")
+
+SAMPLE_SIZE = 10000
+
+X_sample = X[:SAMPLE_SIZE]
+y_sample = y[:SAMPLE_SIZE]
+
+# Split: 80% training, 20% testing
+X_train, X_test, y_train, y_test = train_test_split(
+    X_sample, y_sample,
+    test_size=0.2,       # 20% goes to test
+    random_state=42,     # fixed seed so results are reproducible
+    stratify=y_sample    # ensures each digit is equally represented
+)
+
+print(f"    Training samples : {len(X_train):,}")
+print(f"    Test samples     : {len(X_test):,}")
+
+# FEATURE SCALING (Normalisation):
+
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)   
+X_test_scaled  = scaler.transform(X_test)        
+
+print("    Features scaled to mean=0, std=1")
+
+
+# ── Step 5: Train and Compare Classifiers
+
+#   1. Logistic Regression  — simple linear model, fast
+#   2. Random Forest        — ensemble of decision trees, robust
+#   3. Support Vector Machine (SVM) — finds best boundary between classes
+
+print("\n[4] Training classifiers ...")
+print("-" * 45)
+
+results = {}   # store accuracy for each model
+
+# ── Model 1: Logistic Regression
+print("\n  Model 1: Logistic Regression")
+lr_model = LogisticRegression(
+    max_iter=200,        # maximum optimisation steps
+    solver='lbfgs',      # optimisation algorithm
+    multi_class='auto',  # handles 10 classes automatically
+    random_state=42
+)
+lr_model.fit(X_train_scaled, y_train)         # TRAIN the model
+lr_preds = lr_model.predict(X_test_scaled)    # PREDICT on test set
+lr_acc = accuracy_score(y_test, lr_preds)
+results['Logistic Regression'] = lr_acc
+print(f"  → Test Accuracy: {lr_acc * 100:.2f}%")
+
+# ── Model 2: Random Forest
+# Random Forest builds many decision trees and combines their votes.
+# Good at capturing non-linear patterns in pixel data.
+
+print("\n  Model 2: Random Forest")
+rf_model = RandomForestClassifier(
+    n_estimators=100,   
+    random_state=42,
+    n_jobs=-1        
+)
+rf_model.fit(X_train, y_train) 
+rf_preds = rf_model.predict(X_test)
+rf_acc = accuracy_score(y_test, rf_preds)
+results['Random Forest'] = rf_acc
+print(f"  → Test Accuracy: {rf_acc * 100:.2f}%")
+
+# ── Model 3: Support Vector Machine
+
+print("\n  Model 3: SVM (RBF kernel)")
+svm_model = SVC(
+    kernel='rbf',       
+    C=5,                 
+    gamma='scale',     
+    random_state=42
+)
+svm_model.fit(X_train_scaled, y_train)
+svm_preds = svm_model.predict(X_test_scaled)
+svm_acc = accuracy_score(y_test, svm_preds)
+results['SVM (RBF)'] = svm_acc
+print(f"  → Test Accuracy: {svm_acc * 100:.2f}%")
+
+
+# ── Step 6: Evaluate the Best Model
+
+best_name = max(results, key=results.get)
+best_preds = {'Logistic Regression': lr_preds,
+              'Random Forest': rf_preds,
+              'SVM (RBF)': svm_preds}[best_name]
+
+print("\n" + "=" * 55)
+print(f"  Best Model: {best_name}  ({results[best_name]*100:.2f}% accuracy)")
+print("=" * 55)
+
+print("\n[5] Detailed Classification Report (Best Model):\n")
+print(classification_report(
+    y_test, best_preds,
+    target_names=[f"Digit {d}" for d in range(10)]
+))
+
+
+# ── Step 7: Visualise Results 
+print("[6] Generating result plots ...")
+
+fig, axes = plt.subplots(1, 3, figsize=(18, 5))
+fig.suptitle("MNIST Classification Results", fontsize=14, fontweight='bold')
+
+# ── Plot A: Model Accuracy Comparison
+ax = axes[0]
+names = list(results.keys())
+accs  = [v * 100 for v in results.values()]
+colors = ['#5b8af0', '#6bc98e', '#f0a94e']
+bars = ax.bar(names, accs, color=colors, edgecolor='white', width=0.5)
+ax.set_ylim(80, 100)
+ax.set_ylabel("Test Accuracy (%)")
+ax.set_title("Model Accuracy Comparison")
+ax.set_xticklabels(names, rotation=10, ha='right')
+for bar, acc in zip(bars, accs):
+    ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.2,
+            f"{acc:.1f}%", ha='center', va='bottom', fontsize=10, fontweight='bold')
+
+# ── Plot B: Confusion Matrix 
+# Rows = true labels, Columns = predicted labels
+# Diagonal = correct predictions, Off-diagonal = mistakes
+ax = axes[1]
+cm = confusion_matrix(y_test, best_preds)
+sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', ax=ax,
+            xticklabels=range(10), yticklabels=range(10),
+            linewidths=0.3)
+ax.set_xlabel("Predicted Digit")
+ax.set_ylabel("True Digit")
+ax.set_title(f"Confusion Matrix\n({best_name})")
+
+# ── Plot C: Prediction Examples 
+ax = axes[2]
+ax.axis('off')
+ax.set_title("Sample Predictions\n(green = correct, red = wrong)")
+sample_idx = np.random.choice(len(X_test), 16, replace=False)
+for i, idx in enumerate(sample_idx):
+    sub = ax.inset_axes([(i%4)/4, 1-((i//4)+1)/4, 0.23, 0.23])
+    sub.imshow(X_test[idx].reshape(28, 28), cmap='gray')
+    true_label = y_test[idx]
+    pred_label = best_preds[idx]
+    color = 'green' if true_label == pred_label else 'red'
+    sub.set_title(f"T:{true_label} P:{pred_label}", fontsize=7,
+                  color=color, pad=1)
+    sub.axis('off')
+
+plt.tight_layout()
+plt.savefig("mnist_results.png", dpi=130, bbox_inches='tight')
+plt.show()
+print("    Saved → mnist_results.png")
+
+
+# ── Step 8: Test on a Single Image 
+
+print("\n[7] Single image prediction example:")
+idx = np.random.randint(0, len(X_test))
+single_image = X_test[idx].reshape(1, -1)
+single_image_scaled = scaler.transform(single_image)
+
+true_digit = y_test[idx]
+predicted_digit = svm_model.predict(single_image_scaled)[0]
+
+plt.figure(figsize=(3, 3))
+plt.imshow(X_test[idx].reshape(28, 28), cmap='gray')
+plt.title(f"True: {true_digit}  |  Predicted: {predicted_digit}",
+          color='green' if true_digit == predicted_digit else 'red',
+          fontsize=12, fontweight='bold')
+plt.axis('off')
+plt.tight_layout()
+plt.savefig("single_prediction.png", dpi=120)
+plt.show()
+print(f"    True digit     : {true_digit}")
+print(f"    Predicted digit: {predicted_digit}")
+print(f"    Result         : {'CORRECT ✓' if true_digit == predicted_digit else 'WRONG ✗'}")
+
+
+# ── Step 9: Summary
+
+print("\n" + "=" * 55)
+print("  SUMMARY")
+print("=" * 55)
+print(f"  Dataset      : MNIST (used {SAMPLE_SIZE:,} of 70,000 images)")
+print(f"  Train/Test   : 80% / 20% split")
+print(f"  Models tried : {len(results)}")
+for name, acc in results.items():
+    marker = " ← BEST" if name == best_name else ""
+    print(f"    {name:<25} {acc*100:.2f}%{marker}")
+print(f"\n  Output files :")
+print(f"    sample_digits.png   — example images from dataset")
+print(f"    mnist_results.png   — accuracy chart, confusion matrix")
+print(f"    single_prediction.png — one image prediction")
+print("=" * 55)
+print("  Assignment complete!")
+print("=" * 55)
