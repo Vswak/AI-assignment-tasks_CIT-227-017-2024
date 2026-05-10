@@ -240,23 +240,3 @@ plt.show()
 print(f"    True digit     : {true_digit}")
 print(f"    Predicted digit: {predicted_digit}")
 print(f"    Result         : {'CORRECT ✓' if true_digit == predicted_digit else 'WRONG ✗'}")
-
-
-# ── Step 9: Summary
-
-print("\n" + "=" * 55)
-print("  SUMMARY")
-print("=" * 55)
-print(f"  Dataset      : MNIST (used {SAMPLE_SIZE:,} of 70,000 images)")
-print(f"  Train/Test   : 80% / 20% split")
-print(f"  Models tried : {len(results)}")
-for name, acc in results.items():
-    marker = " ← BEST" if name == best_name else ""
-    print(f"    {name:<25} {acc*100:.2f}%{marker}")
-print(f"\n  Output files :")
-print(f"    sample_digits.png   — example images from dataset")
-print(f"    mnist_results.png   — accuracy chart, confusion matrix")
-print(f"    single_prediction.png — one image prediction")
-print("=" * 55)
-print("  Assignment complete!")
-print("=" * 55)
