@@ -1,0 +1,255 @@
+#  REGION LABELS:
+#  A = Western Australia  (WA)
+#  B = Northern Territory (NT)
+#  C = South Australia    (SA)
+#  D = Queensland         (Q)
+#  E = New South Wales    (NSW)
+#
+#  OBJECTIVE:
+#  Colour regions A–E using Blue, Red, Green so that
+#  no two adjacent regions share the same colour
+
+
+# ── Step 1: Import Libraries
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+from matplotlib.patches import FancyBboxPatch
+import numpy as np
+
+print("=" * 55)
+print("  Australia Map Colouring — CSP with Backtracking")
+print("  Regions labelled A to E")
+print("=" * 55)
+
+
+# ── Step 2: Define Regions and Colours 
+# Each letter maps to an Australian region
+REGION_NAMES = {
+    'A': 'Western Australia (WA)',
+    'B': 'Northern Territory (NT)',
+    'C': 'South Australia (SA)',
+    'D': 'Queensland (Q)',
+    'E': 'New South Wales (NSW)'
+}
+
+REGIONS = ['A', 'B', 'C', 'D', 'E']
+
+COLOURS = ['Blue', 'Red', 'Green']
+
+
+# ── Step 3: Define Adjacency Constraints
+# Two regions are adjacent if they share a border.
+# Adjacent regions MUST have DIFFERENT colours.
+# Adjacency (using letter labels):
+#   A (WA)  borders: B (NT), C (SA)
+#   B (NT)  borders: A (WA), C (SA), D (Q)
+#   C (SA)  borders: A (WA), B (NT), D (Q), E (NSW)
+#   D (Q)   borders: B (NT), C (SA), E (NSW)
+#   E (NSW) borders: C (SA), D (Q)
+
+ADJACENCY = {
+    'A': ['B', 'C'],
+    'B': ['A', 'C', 'D'],
+    'C': ['A', 'B', 'D', 'E'],
+    'D': ['B', 'C', 'E'],
+    'E': ['C', 'D']
+}
+
+print("\nRegion Labels:")
+for letter, name in REGION_NAMES.items():
+    print(f"  {letter} = {name}")
+
+print("\nAdjacency Constraints (no two adjacent regions same colour):")
+for region, neighbours in ADJACENCY.items():
+    print(f"  {region} ({REGION_NAMES[region][:2]}) must differ from: {neighbours}")
+
+
+# ── Step 4: Constraint Check Function 
+# Returns True if it's safe to assign 'colour' to 'region'.
+# Checks that none of its neighbours already have that colour.
+
+def is_valid(region, colour, assignment):
+    """
+    Check if assigning 'colour' to 'region' is valid.
+    Returns False if any neighbour already has the same colour.
+    """
+    for neighbour in ADJACENCY[region]:
+        if neighbour in assignment and assignment[neighbour] == colour:
+            return False
+    return True
+
+
+# ── Step 5: Backtracking Algorithm
+# Tries to colour all regions one by one.
+# If stuck, it undoes the last assignment and tries another colour.
+
+def backtrack(assignment, regions, step_log):
+    """
+    Recursively colour regions using backtracking.
+    Returns a complete assignment dict, or None if unsolvable.
+    """
+
+    # BASE CASE: all regions are coloured → solution found!
+    if len(assignment) == len(regions):
+        return assignment
+
+    # Pick next uncoloured region
+    uncoloured = [r for r in regions if r not in assignment]
+    region = uncoloured[0]
+
+    step_log.append(f"  Trying to colour region {region} "
+                    f"({REGION_NAMES[region]})")
+
+    for colour in COLOURS:
+        step_log.append(f"    Trying {colour:5s} for {region} ...")
+
+        if is_valid(region, colour, assignment):
+            assignment[region] = colour
+            step_log.append(f"    ✓ Assigned {colour} to {region}")
+
+            result = backtrack(assignment, regions, step_log)
+            if result is not None:
+                return result
+
+            # Backtrack
+            step_log.append(f"    ✗ Backtracking from {region}")
+            del assignment[region]
+        else:
+            step_log.append(f"    ✗ {colour} conflicts — skipped")
+
+    return None
+
+
+# ── Step 6: Run the Solver
+
+print("\n" + "-" * 55)
+print("Running Backtracking Search ...")
+print("-" * 55)
+
+step_log   = []
+assignment = {}
+solution   = backtrack(assignment, REGIONS, step_log)
+
+for step in step_log:
+    print(step)
+
+
+# ── Step 7: Display the Solution
+
+print("\n" + "=" * 55)
+if solution:
+    print("  SOLUTION FOUND!")
+    print("=" * 55)
+    print(f"\n  {'Label':<8} {'Region':<30} {'Colour'}")
+    print(f"  {'-'*50}")
+    for letter, colour in solution.items():
+        print(f"  {letter:<8} {REGION_NAMES[letter]:<30} {colour}")
+else:
+    print("  NO SOLUTION EXISTS with 3 colours.")
+
+
+# ── Step 8: Verify the Solution
+
+print("\n" + "-" * 55)
+print("  Verification — Checking all adjacency constraints:")
+print("-" * 55)
+
+all_ok = True
+if solution:
+    for region, neighbours in ADJACENCY.items():
+        for neighbour in neighbours:
+            same   = solution[region] == solution[neighbour]
+            status = "✗ CONFLICT!" if same else "✓ OK"
+            print(f"  {region} ({solution[region]:5s}) vs "
+                  f"{neighbour} ({solution[neighbour]:5s}) → {status}")
+            if same:
+                all_ok = False
+
+    print()
+    if all_ok:
+        print("  All constraints satisfied — solution is VALID! ✓")
+    else:
+        print("  WARNING: Constraint violated! ✗")
+    print("=" * 55)
+
+
+# ── Step 9: Visualise the Map
+
+COLOUR_MAP = {
+    'Blue' : '#4a90d9',
+    'Red'  : '#e05c5c',
+    'Green': '#5cb85c',
+    None   : '#cccccc'
+}
+
+fig, ax = plt.subplots(figsize=(10, 7))
+ax.set_xlim(0, 10)
+ax.set_ylim(0, 8)
+ax.set_aspect('equal')
+ax.axis('off')
+fig.patch.set_facecolor('#f0f4f8')
+ax.set_facecolor('#c8e6f5')   # ocean blue background
+
+ax.set_title(
+    "Australia Map Colouring — CSP Solution\n"
+    "Regions A–E  |  No two adjacent regions share the same colour",
+    fontsize=13, fontweight='bold', pad=15
+)
+
+# Region boxes: [x, y, width, height]
+region_boxes = {
+    'A': (0.2, 1.0, 3.0, 5.8),   # WA — large left block
+    'B': (3.3, 3.8, 2.2, 3.0),   # NT — top centre
+    'C': (3.3, 1.0, 2.2, 2.7),   # SA — bottom centre
+    'D': (5.6, 3.8, 4.0, 3.0),   # Q  — top right
+    'E': (5.6, 1.0, 4.0, 2.7),   # NSW — bottom right
+}
+
+for letter, (x, y, w, h) in region_boxes.items():
+    colour_name = solution[letter] if solution else None
+    fill_colour = COLOUR_MAP[colour_name]
+
+    rect = FancyBboxPatch(
+        (x, y), w, h,
+        boxstyle="round,pad=0.05",
+        facecolor=fill_colour,
+        edgecolor='white',
+        linewidth=2.5
+    )
+    ax.add_patch(rect)
+
+    # Large letter label
+    ax.text(x + w / 2, y + h / 2 + 0.3,
+            letter,
+            ha='center', va='center',
+            fontsize=30, fontweight='bold',
+            color='white', alpha=0.95)
+
+    # Region name below letter
+    ax.text(x + w / 2, y + h / 2 - 0.45,
+            REGION_NAMES[letter],
+            ha='center', va='center',
+            fontsize=7.5, color='white', alpha=0.85)
+
+    # Colour label at bottom of region
+    if colour_name:
+        ax.text(x + w / 2, y + 0.28,
+                f"[{colour_name}]",
+                ha='center', va='center',
+                fontsize=9, fontweight='bold',
+                color='white', alpha=0.9)
+
+# Legend
+legend_patches = [
+    mpatches.Patch(color=COLOUR_MAP['Blue'],  label='Blue'),
+    mpatches.Patch(color=COLOUR_MAP['Red'],   label='Red'),
+    mpatches.Patch(color=COLOUR_MAP['Green'], label='Green'),
+]
+ax.legend(handles=legend_patches, loc='lower right',
+          fontsize=11, title='Colours', title_fontsize=11,
+          framealpha=0.9)
+
+plt.tight_layout()
+plt.savefig("australia_map_abcde.png", dpi=130, bbox_inches='tight')
+plt.show()
+print("\n  Map saved → australia_map_abcde.png")
